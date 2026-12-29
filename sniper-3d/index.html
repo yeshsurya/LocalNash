@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VALLEY OVERWATCH — 3D Tactical Sniper</title>
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Tactical Scope Overlay (drawn via 2D canvas for crisp mil-dots & telemetry) -->
+    <canvas id="scope-canvas"></canvas>
+
+    <!-- Screen vignette & hit/damage flashes -->
+    <div id="damage-vignette"></div>
+    <div id="breath-vignette"></div>
+    <div id="bulletcam-banner">
+      <span class="bc-tag">BALLISTIC CAM</span>
+      <span id="bc-stats">312m · HEADSHOT</span>
+    </div>
+
+    <!-- Dynamic 3D-projected Enemy Tag Markers -->
+    <div id="markers-layer"></div>
+
+    <!-- Main In-Game Tactical HUD -->
+    <div id="hud" class="hidden">
+      <!-- Top Compass & Wind Telemetry -->
+      <div id="hud-top">
+        <div class="hud-panel wind-panel">
+          <div class="panel-label">WIND</div>
+          <div class="wind-readout">
+            <span id="wind-arrow" class="wind-arrow">➤</span>
+            <span id="wind-speed">3.4 m/s</span>
+          </div>
+        </div>
+
+        <div class="hud-panel compass-panel">
+          <div id="compass-strip"></div>
+          <div class="compass-caret">▼</div>
+          <div id="compass-bearing">000° N</div>
+        </div>
+
+        <div class="hud-panel objective-panel">
+          <div class="panel-label">OBJECTIVE</div>
+          <div id="objective-text">ELIMINATE HVT OFFICERS (0/2) · HOSTILES (0/10)</div>
+        </div>
+      </div>
+
+      <!-- Center Hip-fire Crosshair + Hitmarker -->
+      <div id="hip-crosshair">
+        <span class="ch-line ch-top"></span>
+        <span class="ch-line ch-bottom"></span>
+        <span class="ch-line ch-left"></span>
+        <span class="ch-line ch-right"></span>
+        <span class="ch-dot"></span>
+      </div>
+      <div id="hitmarker">
+        <span class="hm-arm hm-1"></span>
+        <span class="hm-arm hm-2"></span>
+        <span class="hm-arm hm-3"></span>
+        <span class="hm-arm hm-4"></span>
+      </div>
+
+      <!-- Kill Feed / Tactical Notifications -->
+      <div id="kill-feed"></div>
+
+      <!-- Bottom Left: Health, Stance, Breath, Stealth -->
+      <div id="hud-bottom-left">
+        <div class="hud-panel status-panel">
+          <div class="status-row">
+            <span class="stat-label">VITALS</span>
+            <div class="bar-track"><div id="health-bar" class="bar-fill health-fill"></div></div>
+            <span id="health-val" class="stat-num">100</span>
+          </div>
+          <div class="status-row">
+            <span class="stat-label">BREATH</span>
+            <div class="bar-track"><div id="breath-bar" class="bar-fill breath-fill"></div></div>
+            <span id="bpm-val" class="stat-num">64 BPM</span>
+          </div>
+          <div class="status-meta">
+            <span id="stance-badge" class="badge">CROUCH</span>
+            <span id="alert-badge" class="badge badge-clear">UNDETECTED</span>
+            <span id="suppressor-badge" class="badge badge-sup">SUPPRESSED</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Right: Rifle Telemetry & Ammo -->
+      <div id="hud-bottom-right">
+        <div class="hud-panel weapon-panel">
+          <div class="weapon-header">
+            <span class="weapon-name">M24-T RECON .308</span>
+            <span id="ammo-type-label" class="ammo-type">MATCH</span>
+          </div>
+          <div class="weapon-telemetry">
+            <div class="telem-item">
+              <span class="panel-label">ZERO</span>
+              <span id="zero-val">200m</span>
+            </div>
+            <div class="telem-item">
+              <span class="panel-label">ZOOM</span>
+              <span id="zoom-val">1x</span>
+            </div>
+            <div class="telem-item">
+              <span class="panel-label">RANGE</span>
+              <span id="range-val">---</span>
+            </div>
+          </div>
+          <div class="ammo-row">
+            <span id="ammo-mag" class="ammo-mag">5</span>
+            <span class="ammo-sep">/</span>
+            <span id="ammo-reserve" class="ammo-reserve">25</span>
+            <span id="chamber-status" class="chamber-status">READY</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Center: Compact Control Hints -->
+      <div id="controls-hint">
+        <span><b>RMB</b> Scope</span>
+        <span><b>SCROLL</b> Zoom</span>
+        <span><b>SHIFT</b> Hold Breath</span>
+        <span><b>Q/E</b> Zero ±50m</span>
+        <span><b>T</b> Tag</span>
+        <span><b>C/Z</b> Stance</span>
+        <span><b>V</b> Suppressor</span>
+        <span><b>R</b> Reload</span>
+      </div>
+    </div>
+
+    <!-- Briefing / Start Overlay -->
+    <div id="overlay-menu" class="overlay">
+      <div class="menu-card">
+        <div class="menu-kicker">OPERATION IRON RIDGE · 3D BALLISTIC SNIPER</div>
+        <h1 class="menu-title">VALLEY OVERWATCH</h1>
+        <p class="menu-desc">
+          You are positioned on an elevated pine ridge overlooking a fortified valley outpost
+          (150m–420m). Compensate for <strong>bullet drop</strong>, <strong>crosswind</strong>,
+          and <strong>target lead</strong>. Neutralize both High-Value Officers and clear the garrison.
+        </p>
+
+        <div class="difficulty-row">
+          <button class="diff-btn" data-diff="marksman">
+            <span class="diff-name">MARKSMAN</span>
+            <span class="diff-sub">Ballistic drop helper · Light wind</span>
+          </button>
+          <button class="diff-btn active" data-diff="tactical">
+            <span class="diff-name">TACTICAL</span>
+            <span class="diff-sub">True mil-dot ballistics · Moderate wind</span>
+          </button>
+          <button class="diff-btn" data-diff="ghost">
+            <span class="diff-name">GHOST SIM</span>
+            <span class="diff-sub">Strong gusts · No drop helper · Lethal AI</span>
+          </button>
+        </div>
+
+        <div class="controls-grid">
+          <div><kbd>WASD</kbd> Move along ridge</div>
+          <div><kbd>RMB</kbd> / <kbd>F</kbd> Toggle Scope</div>
+          <div><kbd>LMB</kbd> Fire Rifle</div>
+          <div><kbd>Scroll</kbd> Zoom (4× / 8× / 16×)</div>
+          <div><kbd>Shift</kbd> Steady Breath</div>
+          <div><kbd>Q</kbd> / <kbd>E</kbd> Zero Scope (±50m)</div>
+          <div><kbd>C</kbd> / <kbd>Z</kbd> Crouch / Prone</div>
+          <div><kbd>T</kbd> Tag Enemy in Sight</div>
+          <div><kbd>V</kbd> Toggle Suppressor</div>
+          <div><kbd>R</kbd> Reload Magazine</div>
+        </div>
+
+        <button id="btn-deploy" class="btn-primary">DEPLOY TO OVERWATCH</button>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="overlay-pause" class="overlay hidden">
+      <div class="menu-card menu-compact">
+        <div class="menu-kicker">MISSION PAUSED</div>
+        <h2 class="menu-title-sm">OVERWATCH STANDBY</h2>
+        <div class="pause-actions">
+          <button id="btn-resume" class="btn-primary">RESUME MISSION</button>
+          <button id="btn-restart-pause" class="btn-secondary">RESTART OPERATION</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mission Complete / KIA Debrief Overlay -->
+    <div id="overlay-debrief" class="overlay hidden">
+      <div class="menu-card">
+        <div id="debrief-kicker" class="menu-kicker">OPERATION COMPLETE</div>
+        <h2 id="debrief-title" class="menu-title-sm">OUTPOST NEUTRALIZED</h2>
+        <div class="debrief-stats">
+          <div class="d-stat"><span class="d-label">ELIMINATIONS</span><span id="stat-kills" class="d-val">10 / 10</span></div>
+          <div class="d-stat"><span class="d-label">HEADSHOTS</span><span id="stat-headshots" class="d-val">6</span></div>
+          <div class="d-stat"><span class="d-label">ACCURACY</span><span id="stat-accuracy" class="d-val">82%</span></div>
+          <div class="d-stat"><span class="d-label">LONGEST SHOT</span><span id="stat-longest" class="d-val">364m</span></div>
+          <div class="d-stat"><span class="d-label">MISSION TIME</span><span id="stat-time" class="d-val">02:14</span></div>
+          <div class="d-stat"><span class="d-label">SCORE</span><span id="stat-score" class="d-val">8,450</span></div>
+        </div>
+        <div class="pause-actions">
+          <button id="btn-replay" class="btn-primary">NEW OPERATION (SHIFT WIND)</button>
+          <button id="btn-menu" class="btn-secondary">CHANGE DIFFICULTY</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
