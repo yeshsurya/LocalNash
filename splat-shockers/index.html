@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SPLAT SHOCKERS — 3D Tomato Arena FPS</title>
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <div id="game-root">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Sniper Scope Overlay (for Seedshot ADS) -->
+    <div id="sniper-scope" class="hidden">
+      <div class="scope-ring">
+        <div class="scope-h"></div>
+        <div class="scope-v"></div>
+        <div class="scope-dot"></div>
+      </div>
+    </div>
+
+    <!-- Red Ketchup Hit / Splat Screen Flash -->
+    <div id="splat-vignette"></div>
+
+    <!-- In-Game HUD -->
+    <div id="hud" class="hidden">
+      <!-- Top Score & Timer Bar -->
+      <div id="top-bar">
+        <div id="score-left" class="score-pill pill-red">
+          <span id="score-left-label">RED</span>
+          <strong id="score-left-val">0</strong>
+        </div>
+        <div class="timer-pill">
+          <div id="mode-tag">GARDEN BRAWL · FFA</div>
+          <div id="match-timer">03:00</div>
+        </div>
+        <div id="score-right" class="score-pill pill-green">
+          <span id="score-right-label">LEADER</span>
+          <strong id="score-right-val">0</strong>
+        </div>
+      </div>
+
+      <!-- Streak Banner -->
+      <div id="streak-banner"></div>
+
+      <!-- Kill Feed -->
+      <div id="kill-feed"></div>
+
+      <!-- Center Dynamic Crosshair & Hitmarker -->
+      <div id="crosshair">
+        <span class="ch ch-t"></span>
+        <span class="ch ch-b"></span>
+        <span class="ch ch-l"></span>
+        <span class="ch ch-r"></span>
+        <span class="ch-center"></span>
+      </div>
+      <div id="hitmarker">
+        <span class="hm hm1"></span>
+        <span class="hm hm2"></span>
+        <span class="hm hm3"></span>
+        <span class="hm hm4"></span>
+      </div>
+
+      <!-- Bottom Left: Tomato Vitals & Golden Seeds -->
+      <div id="hud-bl">
+        <div class="hud-card health-card">
+          <div class="tomato-icon" id="tomato-hp-icon">🍅</div>
+          <div class="hp-col">
+            <div class="hp-top">
+              <span>RIPENESS</span>
+              <strong id="hp-num">100</strong>
+            </div>
+            <div class="hp-track"><div id="hp-fill"></div></div>
+          </div>
+        </div>
+        <div class="hud-card seeds-card">
+          <span>🌻 GOLDEN SEEDS</span>
+          <strong id="seeds-count">0</strong>
+        </div>
+      </div>
+
+      <!-- Bottom Right: Weapon, Ammo, Salsa Bombs -->
+      <div id="hud-br">
+        <div class="hud-card ammo-card">
+          <div class="weapon-row">
+            <span id="weapon-title">TOM-47</span>
+            <span id="weapon-slot-badge">PRIMARY [1]</span>
+          </div>
+          <div class="ammo-nums">
+            <strong id="ammo-cur">30</strong>
+            <span class="ammo-slash">/</span>
+            <span id="ammo-max">90</span>
+            <span id="reload-tag"></span>
+          </div>
+          <div class="equip-row">
+            <span class="equip-chip">💣 SALSA [Q]: <b id="grenade-count">2</b></span>
+            <span class="equip-chip">🔫 PIP 9MM [E]</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Compact Control Strip -->
+      <div id="controls-bar">
+        <span><b>WASD</b> Move</span>
+        <span><b>SPACE</b> Jump</span>
+        <span><b>LMB</b> Fire</span>
+        <span><b>RMB</b> Aim/Scope</span>
+        <span><b>E</b> Pistol</span>
+        <span><b>Q</b> Salsa Bomb</span>
+        <span><b>R</b> Reload</span>
+        <span><b>TAB</b> Scores</span>
+      </div>
+
+      <!-- Tab Scoreboard -->
+      <div id="scoreboard" class="hidden">
+        <div class="sb-header">
+          <span>THE GREENHOUSE · SCOREBOARD</span>
+          <span id="sb-mode">FREE FOR ALL</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>PLAYER</th>
+              <th>CLASS</th>
+              <th>SPLATS</th>
+              <th>SPLATTERED</th>
+              <th>SCORE</th>
+            </tr>
+          </thead>
+          <tbody id="sb-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Respawn Overlay -->
+    <div id="overlay-respawn" class="overlay hidden">
+      <div class="card card-respawn">
+        <div class="kicker">YOU GOT SPLATTED!</div>
+        <h2 id="respawn-killer">SPLATTED BY ROMA-BOT</h2>
+        <p class="respawn-sub">Switch weapon class before respawning:</p>
+        <div id="respawn-classes" class="class-grid"></div>
+        <button id="btn-respawn" class="btn-main">RESPAWN NOW (3)</button>
+      </div>
+    </div>
+
+    <!-- Main Lobby Menu -->
+    <div id="overlay-menu" class="overlay">
+      <div class="card card-lobby">
+        <div class="lobby-header">
+          <div class="kicker">TOMATOES WITH GUNS · 3D ARENA FPS</div>
+          <h1 class="game-title">SPLAT <span>SHOCKERS</span></h1>
+        </div>
+
+        <div class="lobby-section">
+          <label class="sec-label">GAME MODE</label>
+          <div class="mode-row">
+            <button class="mode-btn active" data-mode="ffa">
+              <strong>GARDEN BRAWL (FFA)</strong>
+              <span>Every tomato for itself · First to 15 splats</span>
+            </button>
+            <button class="mode-btn" data-mode="teams">
+              <strong>RED vs. GREEN TEAMS</strong>
+              <span>4v4 Squad Showdown · First to 25 splats</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="lobby-section">
+          <label class="sec-label">CHOOSE YOUR WEAPON CLASS</label>
+          <div id="lobby-classes" class="class-grid"></div>
+        </div>
+
+        <div class="lobby-custom-row">
+          <div class="lobby-section">
+            <label class="sec-label">TOMATO VARIETY</label>
+            <div class="chip-row" id="skin-chips">
+              <button class="chip active" data-skin="red">🍅 Ripe Red</button>
+              <button class="chip" data-skin="gold">🟡 Sunburst</button>
+              <button class="chip" data-skin="purple">🟣 Heirloom</button>
+              <button class="chip" data-skin="green">🟢 Tomatillo</button>
+            </div>
+          </div>
+
+          <div class="lobby-section">
+            <label class="sec-label">HEADGEAR</label>
+            <div class="chip-row" id="hat-chips">
+              <button class="chip active" data-hat="stem">🌿 Leaf Stem</button>
+              <button class="chip" data-hat="chef">👨‍🍳 Chef Toque</button>
+              <button class="chip" data-hat="shades">🕶️ Shades</button>
+              <button class="chip" data-hat="crown">👑 Crown</button>
+            </div>
+          </div>
+        </div>
+
+        <button id="btn-play" class="btn-main">JUMP INTO THE GREENHOUSE</button>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="overlay-pause" class="overlay hidden">
+      <div class="card card-compact">
+        <div class="kicker">MATCH PAUSED</div>
+        <h2>GREENHOUSE STANDBY</h2>
+        <div class="btn-stack">
+          <button id="btn-resume" class="btn-main">RESUME BATTLE</button>
+          <button id="btn-lobby-pause" class="btn-alt">RETURN TO LOBBY</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Match End Overlay -->
+    <div id="overlay-end" class="overlay hidden">
+      <div class="card card-compact">
+        <div id="end-kicker" class="kicker">MATCH COMPLETE</div>
+        <h2 id="end-title">VICTORY!</h2>
+        <div class="end-stats">
+          <div class="e-stat"><span>SPLATS</span><strong id="end-kills">0</strong></div>
+          <div class="e-stat"><span>SPLATTERED</span><strong id="end-deaths">0</strong></div>
+          <div class="e-stat"><span>GOLDEN SEEDS</span><strong id="end-seeds">0</strong></div>
+        </div>
+        <div class="btn-stack">
+          <button id="btn-rematch" class="btn-main">PLAY AGAIN</button>
+          <button id="btn-end-lobby" class="btn-alt">CHANGE LOADOUT</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
