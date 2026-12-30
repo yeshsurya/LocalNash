@@ -51,7 +51,7 @@ html, body, #app {
 }
 
 #speed-vignette {
-  background: radial-gradient(circle at center, transparent 54%, rgba(44, 244, 255, 0.34) 100%);
+  background: radial-gradient(circle at center, transparent 62%, rgba(196, 226, 240, 0.1) 100%);
 }
 
 #alert-vignette {
@@ -276,8 +276,8 @@ html, body, #app {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at center, rgba(12, 18, 36, 0.62), rgba(6, 9, 18, 0.9));
-  backdrop-filter: blur(8px);
+  background: radial-gradient(circle at center, rgba(10, 14, 24, 0.5), rgba(6, 9, 16, 0.3));
+  backdrop-filter: blur(2px);
   padding: 18px;
 }
 

@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { LANES, TRAIN_HEIGHT } from './track.js';
+import { LANES } from './track.js';
+import { buildCourier, buildDrone, buildHoverboard, buildJetpack, HIP_Y } from './runnerModel.js';
+import { softBlob } from './textures.js';
 
 const GRAVITY = 38;
 const BASE_JUMP_VEL = 13.4;
@@ -10,7 +12,7 @@ export class RunnerController {
     this.scene = scene;
     this.audio = audio;
 
-    // Articulated 3D Cyber-Runner + Pulse Hoverboard + Sky-Glider Jetpack + Pursuer Drone
+    // Jointed courier + Pulse Hoverboard + Sky-Glider Jetpack + Pursuer Drone
     this.root = new THREE.Group();
     this.bodyGroup = new THREE.Group();
     this.root.add(this.bodyGroup);
@@ -24,118 +26,139 @@ export class RunnerController {
   }
 
   _buildRunnerModel() {
-    const matJacket = new THREE.MeshStandardMaterial({ color: 0x1b2438, roughness: 0.55 });
-    const matNeon = new THREE.MeshStandardMaterial({
-      color: 0x2cf4ff,
-      emissive: 0x2cf4ff,
-      emissiveIntensity: 1.3,
-    });
-    const matMagenta = new THREE.MeshStandardMaterial({
-      color: 0xff3e9d,
-      emissive: 0xff3e9d,
-      emissiveIntensity: 1.0,
-    });
-    const matPants = new THREE.MeshStandardMaterial({ color: 0x141824, roughness: 0.75 });
-    const matShoe = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
-    const matHelmet = new THREE.MeshStandardMaterial({ color: 0xeaf4ff, roughness: 0.25, metalness: 0.35 });
+    this.rig = buildCourier();
+    this.bodyGroup.add(this.rig.body);
 
-    // Legs
-    const legGeo = new THREE.BoxGeometry(0.24, 0.78, 0.26);
-    legGeo.translate(0, -0.39, 0);
-    this.leftLeg = new THREE.Mesh(legGeo, matPants);
-    this.leftLeg.position.set(-0.18, 0.82, 0);
-    this.rightLeg = new THREE.Mesh(legGeo, matPants);
-    this.rightLeg.position.set(0.18, 0.82, 0);
-
-    // Glowing Sneakers
-    const shoeGeo = new THREE.BoxGeometry(0.26, 0.16, 0.42);
-    const lShoe = new THREE.Mesh(shoeGeo, matShoe);
-    lShoe.position.set(0, -0.74, -0.06);
-    const rShoe = new THREE.Mesh(shoeGeo, matShoe);
-    rShoe.position.set(0, -0.74, -0.06);
-    this.leftLeg.add(lShoe);
-    this.rightLeg.add(rShoe);
-
-    // Torso / Cyber Hoodie
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.72, 0.36), matJacket);
-    torso.position.set(0, 1.18, 0);
-    torso.castShadow = true;
-
-    const spineStripe = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.56, 0.06), matNeon);
-    spineStripe.position.set(0, 1.18, 0.19);
-
-    // Arms
-    const armGeo = new THREE.BoxGeometry(0.18, 0.62, 0.2);
-    armGeo.translate(0, -0.26, 0);
-    this.leftArm = new THREE.Mesh(armGeo, matJacket);
-    this.leftArm.position.set(-0.42, 1.46, 0);
-    this.rightArm = new THREE.Mesh(armGeo, matJacket);
-    this.rightArm.position.set(0.42, 1.46, 0);
-
-    // Sleek Visor Helmet
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 12), matHelmet);
-    head.position.set(0, 1.76, 0);
-    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.13, 0.2), matMagenta);
-    visor.position.set(0, 1.76, -0.16);
-
-    // Sky-Glider Jetpack (visible during Jetpack powerup)
-    this.jetpackGroup = new THREE.Group();
-    this.jetpackGroup.position.set(0, 1.22, 0.28);
-    [-0.18, 0.18].forEach((tx) => {
-      const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.52, 8), matHelmet);
-      tank.position.x = tx;
-      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.55, 8), matNeon);
-      flame.rotation.x = Math.PI;
-      flame.position.set(tx, -0.48, 0);
-      this.jetpackGroup.add(tank, flame);
-    });
-    const wing = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.08, 0.42), matNeon);
-    wing.position.set(0, 0.14, 0.05);
-    this.jetpackGroup.add(wing);
+    this.jetpackGroup = buildJetpack();
+    this.jetpackGroup.position.set(0, 0.26, 0.36);
     this.jetpackGroup.visible = false;
+    this.rig.spine.add(this.jetpackGroup);
 
-    // Pulse Hoverboard (hovering under runner's feet when activated!)
-    this.boardGroup = new THREE.Group();
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.1, 1.85), matJacket);
-    const rim = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.06, 1.92), matNeon);
-    const thruster = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.08, 0.25), matMagenta);
-    thruster.position.set(0, -0.02, 0.92);
-    this.boardGroup.add(deck, rim, thruster);
-    this.boardGroup.position.set(0, 0.14, 0);
+    this.boardGroup = buildHoverboard();
+    this.boardGroup.position.set(0, 0.2, 0);
     this.boardGroup.visible = false;
-
-    this.bodyGroup.add(
-      this.leftLeg,
-      this.rightLeg,
-      torso,
-      spineStripe,
-      this.leftArm,
-      this.rightArm,
-      head,
-      visor,
-      this.jetpackGroup
-    );
     this.root.add(this.boardGroup);
+
+    // Contact shadow: grounds the runner where the sun shadow is weak
+    this.contact = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.15, 1.35).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0x000000, alphaMap: softBlob(), transparent: true, depthWrite: false })
+    );
+    this.contact.renderOrder = 2;
+    this.scene.add(this.contact);
+
+    this.sparkGeo = new THREE.BoxGeometry(0.014, 0.014, 0.1);
+  }
+
+  // Ease joints toward a target pose, so states blend instead of snapping
+  _setPose(target, rate) {
+    for (const [name, [x, y = 0, z = 0]] of Object.entries(target)) {
+      const r = this.rig[name].rotation;
+      r.x += (x - r.x) * rate;
+      r.y += (y - r.y) * rate;
+      r.z += (z - r.z) * rate;
+    }
+  }
+
+  _animateRunner(dt, elapsed, speed, onBoard, isJetpack) {
+    const rolling = this.rollTimer > 0;
+    const k = Math.min(1, dt * 16);
+    let lean = 0;
+    let yaw = 0;
+    let height = 0;
+
+    if (rolling) {
+      // Tucked shoulder roll: one full turn about the body's centre
+      const t = 1 - this.rollTimer / 0.62;
+      const spin = -Math.PI * 2 * (t * t * (3 - 2 * t));
+      this._setPose({
+        hips: [0], spine: [-0.95], neck: [-0.6],
+        leftLeg: [2.05], rightLeg: [2.1], leftKnee: [-2.2], rightKnee: [-2.15],
+        leftArm: [1.2, 0, 0.2], rightArm: [1.2, 0, -0.2], leftElbow: [1.4], rightElbow: [1.4],
+        leftFoot: [-0.3], rightFoot: [-0.3],
+      }, Math.min(1, dt * 26));
+      const c = HIP_Y;
+      this.bodyGroup.rotation.set(spin, 0, 0);
+      this.bodyGroup.position.set(0, 0.42 - Math.cos(spin) * c, -Math.sin(spin) * c);
+      return;
+    }
+
+    if (isJetpack) {
+      const sway = Math.sin(elapsed * 2.6) * 0.05;
+      this._setPose({
+        hips: [0], spine: [0.1 + sway], neck: [0.6],
+        leftLeg: [-0.12 + sway, 0, -0.06], rightLeg: [-0.02 - sway, 0, 0.06], leftKnee: [-0.35], rightKnee: [-0.55],
+        leftArm: [-0.35, 0, -0.55], rightArm: [-0.35, 0, 0.55], leftElbow: [0.35], rightElbow: [0.35],
+        leftFoot: [-0.6], rightFoot: [-0.6],
+      }, k);
+      lean = -0.95;
+      height = 0.1;
+    } else if (onBoard) {
+      const bob = Math.sin(elapsed * 5) * 0.05;
+      this._setPose({
+        hips: [0], spine: [-0.28 + bob], neck: [0.15, 0.95],
+        leftLeg: [0.55 + bob, 0, -0.42], rightLeg: [0.55 + bob, 0, 0.42], leftKnee: [-0.95 - bob], rightKnee: [-0.95 - bob],
+        leftArm: [0.2, 0, -0.95 + bob], rightArm: [0.1, 0, 0.9 - bob], leftElbow: [0.5], rightElbow: [0.6],
+        leftFoot: [0.4], rightFoot: [0.4],
+      }, k);
+      yaw = -1.15; // stand sideways, look ahead
+      height = 0.15 + Math.sin(elapsed * 5) * 0.025;
+    } else if (this.grounded || this.wallRunTimer > 0) {
+      // Sprint cycle. Phase 0 = thigh passing under the body on its way forward.
+      const leg = (ph) => {
+        const s = Math.sin(ph);
+        const c = Math.cos(ph);
+        const swing = Math.max(0, c); // recovery half of the stride
+        return {
+          thigh: 0.28 + s * 0.82,
+          knee: -(0.32 + swing * 1.45 + Math.max(0, -s) * 0.28 - Math.max(0, s) * 0.12),
+          foot: -0.12 + Math.max(0, s) * 0.32 - Math.max(0, -s) * 0.62,
+        };
+      };
+      const ph = this.runCycle;
+      const l = leg(ph);
+      const r = leg(ph + Math.PI);
+      const s = Math.sin(ph);
+      const rate = Math.min(1, dt * 34);
+      this._setPose({
+        hips: [0, s * 0.14, Math.cos(ph) * 0.05], spine: [-0.2, -s * 0.3, -Math.cos(ph) * 0.05], neck: [0.2, s * 0.15],
+        leftLeg: [l.thigh], rightLeg: [r.thigh], leftKnee: [l.knee], rightKnee: [r.knee], leftFoot: [l.foot], rightFoot: [r.foot],
+        leftArm: [-0.1 - s * 0.85, 0, -0.14], rightArm: [-0.1 + s * 0.85, 0, 0.14],
+        leftElbow: [1.55 - s * 0.3], rightElbow: [1.55 + s * 0.3],
+      }, rate);
+      lean = -0.1;
+      height = -0.05 + Math.abs(Math.cos(ph)) * 0.07;
+    } else {
+      const rising = THREE.MathUtils.clamp(this.velY / 13, -1, 1);
+      this._setPose({
+        hips: [0], spine: [-0.22 - rising * 0.1], neck: [0.2],
+        leftLeg: [1.15 + rising * 0.2], rightLeg: [-0.25 - rising * 0.3], leftKnee: [-1.35], rightKnee: [-0.75],
+        leftArm: [-0.7, 0, -0.5], rightArm: [0.9, 0, 0.45], leftElbow: [0.9], rightElbow: [1.1],
+        leftFoot: [-0.2], rightFoot: [-0.55],
+      }, k);
+      lean = -0.12;
+    }
+
+    const wallTilt = this.wallRunTimer > 0 ? this.wallRunSide * 0.46 : 0;
+    const rot = this.bodyGroup.rotation;
+    // Coming out of a roll the spin is a whole turn, so drop it instead of unwinding
+    if (rot.x < -Math.PI) rot.x += Math.PI * 2;
+    rot.x += (lean - rot.x) * k;
+    rot.y += (yaw - rot.y) * k;
+    rot.z = this.bankAngle + wallTilt;
+    this.bodyGroup.position.set(0, height, 0);
+    this.boardGroup.rotation.z = this.bankAngle * 1.3;
+    this.boardGroup.position.y = 0.2 + Math.sin(elapsed * 5) * 0.025;
+
+    if (isJetpack) {
+      this.jetpackGroup.userData.flames.forEach((f, i) => {
+        f.scale.y = 0.85 + Math.sin(elapsed * 71 + i * 2.1) * 0.13 + Math.random() * 0.14;
+      });
+    }
   }
 
   _buildPursuerDrone() {
-    this.drone = new THREE.Group();
-    const shell = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.52, 1),
-      new THREE.MeshStandardMaterial({ color: 0x202736, metalness: 0.7, roughness: 0.3 })
-    );
-    shell.scale.set(1.3, 0.72, 1.1);
-    const eye = new THREE.Mesh(
-      new THREE.SphereGeometry(0.18, 10, 10),
-      new THREE.MeshBasicMaterial({ color: 0xff2a55 })
-    );
-    eye.position.set(0, 0, -0.52);
-    const halo = new THREE.Mesh(
-      new THREE.TorusGeometry(0.68, 0.05, 8, 20),
-      new THREE.MeshBasicMaterial({ color: 0xff3e6c })
-    );
-    halo.rotation.x = Math.PI / 2;
-    this.drone.add(shell, eye, halo);
+    this.drone = buildDrone();
     this.drone.position.set(0, 2.4, 5.5);
     this.scene.add(this.drone);
   }
@@ -177,6 +200,7 @@ export class RunnerController {
     this.jetpackGroup.visible = false;
     this.bodyGroup.scale.set(1, 1, 1);
     this.bodyGroup.rotation.set(0, 0, 0);
+    this.bodyGroup.position.set(0, 0, 0);
     this.root.position.copy(this.pos);
     this.drone.position.set(0, 2.4, 4.2);
 
@@ -257,10 +281,11 @@ export class RunnerController {
   }
 
   spawnSparks(origin, colorHex = 0x2cf4ff, count = 10) {
-    const geo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
+    // Hot streaks, bright enough to bloom
+    const hot = new THREE.Color(colorHex).multiplyScalar(5);
     for (let i = 0; i < count; i++) {
-      const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.95 });
-      const mesh = new THREE.Mesh(geo, mat);
+      const mat = new THREE.MeshBasicMaterial({ color: hot, transparent: true, opacity: 0.95 });
+      const mesh = new THREE.Mesh(this.sparkGeo, mat);
       mesh.position.copy(origin);
       const vel = new THREE.Vector3(
         (Math.random() - 0.5) * 8,
@@ -451,56 +476,17 @@ export class RunnerController {
     }
 
     // 6. Animate Runner, Hoverboard, Jetpack, Pursuer Drone & Particles
-    this.runCycle += dt * (speed * 0.44);
+    this.runCycle += dt * (6 + speed * 0.36);
     const onBoard = this.boardActiveTimer > 0;
     this.boardGroup.visible = onBoard && !isJetpack;
     this.jetpackGroup.visible = isJetpack;
 
-    if (this.rollTimer > 0) {
-      this.bodyGroup.scale.set(1.08, 0.52, 1.08);
-      this.bodyGroup.position.y = 0;
-      this.bodyGroup.rotation.x = -0.35;
-    } else if (isJetpack) {
-      this.bodyGroup.scale.set(1, 1, 1);
-      this.bodyGroup.rotation.x = -0.55;
-      this.leftLeg.rotation.x = 0.25;
-      this.rightLeg.rotation.x = 0.12;
-      this.leftArm.rotation.x = -0.4;
-      this.rightArm.rotation.x = -0.4;
-    } else if (onBoard) {
-      this.bodyGroup.scale.set(1, 1, 1);
-      this.bodyGroup.position.y = 0.22 + Math.sin(elapsed * 10) * 0.05;
-      this.bodyGroup.rotation.x = -0.1;
-      this.bodyGroup.rotation.y = 0.52;
-      this.leftLeg.rotation.x = 0.15;
-      this.rightLeg.rotation.x = -0.15;
-      this.leftArm.rotation.z = 0.45;
-      this.rightArm.rotation.z = -0.45;
-    } else {
-      this.bodyGroup.scale.set(1, 1, 1);
-      this.bodyGroup.position.y = 0;
-      this.bodyGroup.rotation.y = 0;
-      this.bodyGroup.rotation.x = -0.14;
-      this.leftArm.rotation.z = 0;
-      this.rightArm.rotation.z = 0;
-
-      if (this.grounded) {
-        const swing = Math.sin(this.runCycle) * 0.92;
-        this.leftLeg.rotation.x = swing;
-        this.rightLeg.rotation.x = -swing;
-        this.leftArm.rotation.x = -swing * 0.85;
-        this.rightArm.rotation.x = swing * 0.85;
-      } else {
-        this.leftLeg.rotation.x = 0.45;
-        this.rightLeg.rotation.x = -0.35;
-        this.leftArm.rotation.x = -0.65;
-        this.rightArm.rotation.x = -0.45;
-      }
-    }
-
-    const wallTilt = this.wallRunTimer > 0 ? this.wallRunSide * 0.46 : 0;
-    this.bodyGroup.rotation.z = this.bankAngle + wallTilt;
+    this._animateRunner(dt, elapsed, speed, onBoard && !isJetpack, isJetpack);
     this.root.position.copy(this.pos);
+    const lift = Math.max(0, this.pos.y - supportY);
+    this.contact.position.set(this.pos.x, supportY + 0.06, 0);
+    this.contact.material.opacity = 0.62 * Math.max(0, 1 - lift / 3);
+    this.contact.scale.setScalar(1 + lift * 0.25);
 
     // Pursuer Hover-Drone tracks player smoothly (closes in on stumbles!)
     const desiredDroneZ = isJetpack ? 11.5 : 8.5 - this.stumbleHeat * 5.8;
@@ -509,6 +495,12 @@ export class RunnerController {
     this.drone.position.y = THREE.MathUtils.lerp(this.drone.position.y, desiredDroneY, Math.min(1, dt * 6));
     this.drone.position.z = THREE.MathUtils.lerp(this.drone.position.z, desiredDroneZ, Math.min(1, dt * 4));
     this.drone.rotation.y = Math.sin(elapsed * 2) * 0.2;
+    this.drone.rotation.x = -0.2;
+    this.drone.rotation.z = (this.drone.position.x - this.pos.x) * 0.16;
+    const { rotors, strobes } = this.drone.userData;
+    rotors.forEach((r, i) => (r.rotation.y = elapsed * (i % 2 ? 47 : -47)));
+    strobes[0].visible = elapsed % 0.5 < 0.25;
+    strobes[1].visible = !strobes[0].visible;
 
     // Update spark particles
     for (let i = this.particles.length - 1; i >= 0; i--) {
@@ -522,6 +514,7 @@ export class RunnerController {
       }
       p.vel.y -= 18 * dt;
       p.mesh.position.addScaledVector(p.vel, dt);
+      p.mesh.lookAt(p.mesh.position.x + p.vel.x, p.mesh.position.y + p.vel.y, p.mesh.position.z + p.vel.z);
       p.mesh.material.opacity = 1 - p.age / p.maxAge;
     }
   }

@@ -4,6 +4,8 @@ import { updateWorldCurve } from './curve.js';
 import { TrackManager, hashString } from './track.js';
 import { RunnerController } from './runner.js';
 import { RunnerAudio } from './audio.js';
+import { Environment } from './environment.js';
+import { PostPipeline } from './post.js';
 
 // Persistence
 const STORAGE_KEY = 'railbreak_stats_v1';
@@ -27,37 +29,19 @@ document.getElementById('daily-seed-label').textContent = `Seed: ${todayStr} · 
 
 // Three.js Renderer, Scene & Lighting
 const canvas = document.getElementById('game-canvas');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.1;
 
 const scene = new THREE.Scene();
-scene.background = BIOMES[0].sky.clone();
-scene.fog = new THREE.FogExp2(BIOMES[0].fog.getHex(), 0.0085);
-
 const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 260);
 camera.position.set(0, 4.8, 7.8);
 camera.lookAt(0, 1.8, -14);
 
-const hemiLight = new THREE.HemisphereLight(BIOMES[0].hemiSky.getHex(), BIOMES[0].hemiGround.getHex(), 1.1);
-scene.add(hemiLight);
-
-const sunLight = new THREE.DirectionalLight(BIOMES[0].sun.getHex(), 1.85);
-sunLight.position.set(16, 28, 12);
-sunLight.castShadow = true;
-sunLight.shadow.mapSize.width = 1024;
-sunLight.shadow.mapSize.height = 1024;
-sunLight.shadow.camera.left = -18;
-sunLight.shadow.camera.right = 18;
-sunLight.shadow.camera.top = 18;
-sunLight.shadow.camera.bottom = -18;
-sunLight.shadow.camera.near = 2;
-sunLight.shadow.camera.far = 75;
-scene.add(sunLight);
+const env = new Environment(scene, renderer);
+const post = new PostPipeline(renderer, scene, camera);
 
 const audio = new RunnerAudio();
 const track = new TrackManager(scene);
@@ -139,12 +123,8 @@ function startRun() {
 
   // Snap lighting immediately to Biome 0
   const b0 = BIOMES[0];
-  scene.background.copy(b0.sky);
-  scene.fog.color.copy(b0.fog);
-  sunLight.color.copy(b0.sun);
-  hemiLight.color.copy(b0.hemiSky);
-  hemiLight.groundColor.copy(b0.hemiGround);
-  track.applyBiomeColors(b0, 1);
+  env.snapTo(b0);
+  track.applyEnvironment(env.cur);
   biomeBanner.textContent = b0.name;
 
   state.screen = 'playing';
@@ -312,7 +292,7 @@ window.addEventListener('touchend', (e) => {
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  post.setSize(window.innerWidth, window.innerHeight);
 });
 
 const POWERUP_META = {
@@ -380,9 +360,11 @@ let lastT = performance.now();
 
 function animate(now) {
   requestAnimationFrame(animate);
+  const prevT = lastT;
   const rawDt = Math.min(0.05, (now - lastT) / 1000);
   lastT = now;
   state.elapsed += rawDt;
+  post.adapt((now - prevT) / 1000);
 
   // Title screen live curved-world flythrough preview
   if (state.screen === 'menu') {
@@ -390,19 +372,21 @@ function animate(now) {
     track.update(rawDt, 16, state.elapsed, new THREE.Vector3(0, -10, 0), false, () => {}, () => {});
     camera.position.set(Math.sin(state.elapsed * 0.4) * 1.4, 4.9, 8.2);
     camera.lookAt(0, 1.9, -16);
-    renderer.render(scene, camera);
+    env.update(rawDt, state.elapsed, 16, BIOMES[state.biomeIndex], camera);
+    track.applyEnvironment(env.cur);
+    post.render(rawDt, state.elapsed, 0);
     return;
   }
 
   if (state.screen === 'paused' || state.screen === 'gameover') {
-    renderer.render(scene, camera);
+    post.render(rawDt, state.elapsed, 0);
     return;
   }
 
   // Brief kinetic hitstop on hoverboard shield shockwave!
   if (state.hitstopTimer > 0) {
     state.hitstopTimer -= rawDt;
-    renderer.render(scene, camera);
+    post.render(rawDt, state.elapsed, 0);
     return;
   }
 
@@ -432,13 +416,8 @@ function animate(now) {
     audio.playBiomeShift();
   }
   const targetBiome = BIOMES[state.biomeIndex];
-  const morphLerp = Math.min(1, rawDt * 1.4);
-  scene.background.lerp(targetBiome.sky, morphLerp);
-  scene.fog.color.lerp(targetBiome.fog, morphLerp);
-  sunLight.color.lerp(targetBiome.sun, morphLerp);
-  hemiLight.color.lerp(targetBiome.hemiSky, morphLerp);
-  hemiLight.groundColor.lerp(targetBiome.hemiGround, morphLerp);
-  track.applyBiomeColors(targetBiome, morphLerp);
+  env.update(rawDt, state.elapsed, state.speed, targetBiome, camera);
+  track.applyEnvironment(env.cur);
 
   // 3. Curved-World Horizon Bending & Track Treadmill
   updateWorldCurve(state.elapsed, state.distance);
@@ -494,7 +473,7 @@ function animate(now) {
   });
 
   if (state.screen !== 'playing') {
-    renderer.render(scene, camera);
+    post.render(rawDt, state.elapsed, 0);
     return;
   }
 
@@ -522,15 +501,12 @@ function animate(now) {
   camera.lookAt(runner.pos.x * 0.35, runner.pos.y + 1.65, -16);
 
   // 6. Adaptive Synthwave Audio & HUD
-  audio.update(
-    rawDt,
-    true,
-    speedRatio,
-    runner.boardActiveTimer > 0 || runner.powerups.jetpack > 0
-  );
+  const boosting = runner.boardActiveTimer > 0 || runner.powerups.jetpack > 0;
+  audio.update(rawDt, true, speedRatio, boosting);
   updateHUD(rawDt, activeMult);
 
-  renderer.render(scene, camera);
+  // Only the outer frame smears, so the lanes ahead stay sharp
+  post.render(rawDt, state.elapsed, 0.02 + speedRatio * 0.07 + (boosting ? 0.03 : 0));
 }
 
 requestAnimationFrame(animate);
