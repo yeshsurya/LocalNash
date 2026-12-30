@@ -1,0 +1,49 @@
+import { clamp } from './rng.js';
+
+const TOPS = [0, 42, 72, 105, 145, 190, 400]; // km/h at each upshift, scaled to the bike
+const THEMES = { coast: [0, [0, 3, 7, 10, 12, 10, 7, 3], 104], ghat: [-3, [0, 2, 3, 7, 8, 7, 3, 2], 112], desert: [-5, [0, 1, 4, 5, 7, 5, 4, 1], 100], city: [2, [0, 3, 5, 7, 10, 7, 5, 3], 118], pass: [-1, [0, 2, 5, 7, 9, 7, 5, 2], 96] };
+
+export class Sound {
+  constructor() { this.vol = { sfx: 0.8, music: 0.5 }; try { Object.assign(this.vol, JSON.parse(localStorage.getItem('ghatline_vol'))); } catch { /* defaults */ } }
+  set(k, v) { this.vol[k] = v; try { localStorage.setItem('ghatline_vol', JSON.stringify(this.vol)); } catch { /* ignore */ } if (this.ctx) (k === 'sfx' ? this.sfx : this.mus).gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
+  init() {
+    if (this.ctx) { this.ctx.resume(); return; }
+    const C = (this.ctx = new (window.AudioContext || window.webkitAudioContext)()), out = C.createDynamicsCompressor(); out.connect(C.destination); this.sfx = C.createGain(); this.mus = C.createGain(); this.sfx.gain.value = this.vol.sfx; this.mus.gain.value = this.vol.music; this.sfx.connect(out); this.mus.connect(out);
+    const nb = C.createBuffer(1, C.sampleRate * 2, C.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.noise = nb;
+    // Engine: firing-order pulse train through a resonant exhaust
+    const pulse = (n) => { const re = new Float32Array(n), im = new Float32Array(n); for (let k = 1; k < n; k++) { re[k] = (1 / k ** 0.7) * (0.6 + 0.4 * Math.cos(k * 1.7)); im[k] = (1 / k ** 0.8) * Math.sin(k * 2.3); } return C.createPeriodicWave(re, im); };
+    this.osc = C.createOscillator(); this.osc.setPeriodicWave(pulse(24)); this.osc2 = C.createOscillator(); this.osc2.setPeriodicWave(pulse(9)); const sh = C.createWaveShaper(), cv = new Float32Array(257); for (let i = 0; i < 257; i++) cv[i] = Math.tanh((i / 128 - 1) * 2.4); sh.curve = cv; this.ef = C.createBiquadFilter(); this.ef.type = 'lowpass'; this.ef.Q.value = 2.2; this.eg = C.createGain(); this.eg.gain.value = 0; const m2 = C.createGain(); m2.gain.value = 0.6; this.osc.connect(sh); this.osc2.connect(m2).connect(sh); sh.connect(this.ef).connect(this.eg).connect(this.sfx); this.osc.start(); this.osc2.start();
+    const loop = (type, f, q) => { const s = C.createBufferSource(); s.buffer = nb; s.loop = true; const fl = C.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = C.createGain(); g.gain.value = 0; s.connect(fl).connect(g).connect(this.sfx); s.start(); return { fl, g }; };
+    this.wind = loop('bandpass', 600, 0.5); this.rain = loop('highpass', 2600, 0.3); this.skid = loop('bandpass', 1900, 3);
+    // Doppler voices for the three nearest vehicles
+    this.pass = [0, 1, 2].map(() => { const o = C.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 80; const f = C.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 500; const g = C.createGain(); g.gain.value = 0; const p = C.createStereoPanner(); o.connect(f).connect(g).connect(p).connect(this.sfx); o.start(); return { o, g, p }; });
+    this.siren = C.createOscillator(); this.siren.type = 'triangle'; this.sg = C.createGain(); this.sg.gain.value = 0; this.siren.connect(this.sg).connect(this.sfx); this.siren.start(); this.step = 0; this.nextT = 0;
+  }
+  hush() { if (!this.ctx) return; const t = this.ctx.currentTime; for (const g of [this.eg, this.wind.g, this.rain.g, this.skid.g, this.sg, ...this.pass.map((p) => p.g)]) g.gain.setTargetAtTime(0, t, 0.08); }
+  _burst({ f = 800, type = 'lowpass', q = 1, dur = 0.2, vol = 0.5, to, delay = 0 }) { if (!this.ctx) return; const C = this.ctx, t = C.currentTime + delay, s = C.createBufferSource(); s.buffer = this.noise; const fl = C.createBiquadFilter(); fl.type = type; fl.Q.value = q; fl.frequency.setValueAtTime(f, t); if (to) fl.frequency.exponentialRampToValueAtTime(to, t + dur); const g = C.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); s.connect(fl).connect(g).connect(this.sfx); s.start(t, Math.random()); s.stop(t + dur + 0.05); }
+  _tone(f, to, dur, vol, type = 'sine', delay = 0, bus = this.sfx) { if (!this.ctx) return; const C = this.ctx, t = C.currentTime + delay, o = C.createOscillator(), g = C.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + dur); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g).connect(bus); o.start(t); o.stop(t + dur + 0.05); }
+  play(n, o = {}) {
+    const near = o.near ?? 1; if (!this.ctx || near < 0.05) return;
+    ({ swing: () => this._burst({ f: 900, to: 2600, type: 'bandpass', q: 2, dur: 0.16, vol: 0.22 * near }), hit: () => { this._tone(150, 52, 0.18, 0.75 * near); this._burst({ f: 1500, to: 300, dur: 0.12, vol: 0.55 * near }); if (o.metal) this._burst({ f: 3800, type: 'bandpass', q: 9, dur: 0.25, vol: 0.4 * near }); },
+      crash: () => { this._tone(110, 30, 0.6, 0.8 * near); this._burst({ f: 2600, to: 200, dur: 0.7, vol: 0.8 * near }); for (let i = 0; i < 4; i++) this._burst({ f: 2200 + Math.random() * 2600, type: 'bandpass', q: 8, dur: 0.18, vol: 0.35 * near, delay: 0.12 + i * 0.13 }); }, scrape: () => this._burst({ f: 3000, type: 'bandpass', q: 3, dur: 0.35, vol: 0.3 * near }), clip: () => { this._tone(170, 60, 0.15, 0.6); this._burst({ f: 1800, dur: 0.2, vol: 0.5 }); }, grab: () => { this._burst({ f: 700, dur: 0.1, vol: 0.5 }); this._tone(420, 860, 0.16, 0.25, 'triangle'); }, near: () => this._burst({ f: 500, to: 1400, type: 'bandpass', q: 0.8, dur: 0.4, vol: 0.4 }), ko: () => [0, 4, 7].forEach((k, i) => this._tone(330 * 2 ** (k / 12), 330 * 2 ** (k / 12), 0.2, 0.2, 'triangle', i * 0.06)), count: () => this._tone(440, 440, 0.16, 0.3, 'triangle'), go: () => this._tone(880, 880, 0.4, 0.35, 'triangle'), land: () => { this._tone(90, 45, 0.2, 0.6); this._burst({ f: 500, dur: 0.15, vol: 0.4 }); }, thunder: () => this._burst({ f: 260, to: 60, dur: 2.6, vol: 0.5, delay: 0.7 + Math.random() }), horn: () => { this._tone(390, 388, 0.5, 0.16 * near, 'square'); this._tone(492, 490, 0.5, 0.13 * near, 'square'); }, ui: () => this._tone(520, 640, 0.06, 0.12, 'triangle'), win: () => [0, 4, 7, 12, 16].forEach((k, i) => this._tone(262 * 2 ** (k / 12), 262 * 2 ** (k / 12), 0.35, 0.22, 'triangle', i * 0.11, this.mus)) }[n] || (() => {}))();
+  }
+  frame(race, dt, track, wet) {
+    if (!this.ctx) return; const t = this.ctx.currentTime, p = race.player, ride = p.state === 'ride', k = p.v * 3.6, sc = (p.top * 3.6) / 175; let g = 1; while (g < 6 && k > TOPS[g] * sc) g++;
+    const lo = TOPS[g - 1] * sc * 0.62, hi = TOPS[g] * sc, rpm = race.countdown > 0 ? 0.18 + (p.throttle ? 0.35 + 0.05 * Math.sin(t * 9) : 0) : clamp((k - lo) / (hi - lo), 0.12, 1.05); if (g !== this.gear) { this.gear = g; this.cut = t + 0.07; }
+    const cyl = { bijli: 1, toofan: 0.72, garuda: 2.5, vajra: 2.9 }[p.bike], f = (24 + rpm * 74) * cyl, load = p.throttle ? 1 : 0.4; this.rpm = rpm; this.osc.frequency.setTargetAtTime(f, t, 0.035); this.osc2.frequency.setTargetAtTime(f * 0.5, t, 0.035); this.ef.frequency.setTargetAtTime(320 + rpm * 2300 * load, t, 0.05); this.eg.gain.setTargetAtTime(ride ? (t < (this.cut || 0) ? 0.03 : 0.085 + 0.09 * load) : 0.02, t, 0.03);
+    this.wind.g.gain.setTargetAtTime(Math.min(0.4, (p.v / 60) ** 2 * 0.36), t, 0.1); this.wind.fl.frequency.setTargetAtTime(350 + p.v * 17, t, 0.1); this.rain.g.gain.setTargetAtTime(wet ? 0.1 : 0, t, 0.3); this.skid.g.gain.setTargetAtTime(ride && p.brake > 0.5 && p.v > 14 ? 0.1 : 0, t, 0.05);
+    const near = race.traffic.map((v) => [v, v.s - p.s]).filter(([, d]) => Math.abs(d) < 90).sort((a, b) => Math.abs(a[1]) - Math.abs(b[1])).slice(0, 3);
+    this.pass.forEach((v, i) => { const n = near[i]; if (!n) { v.g.gain.setTargetAtTime(0, t, 0.1); return; } const [c, d] = n, vr = p.v - c.v * c.dir, D = Math.hypot(d, 3), dop = 343 / (343 - vr * (d / D)); v.o.frequency.setTargetAtTime((c.h > 3 ? 52 : 88) * dop ** 2.2, t, 0.04); v.g.gain.setTargetAtTime(Math.min(0.22, 1.6 / D), t, 0.05); v.p.pan.setTargetAtTime(clamp((c.d - p.d) / 6, -0.9, 0.9), t, 0.05); if (c.dir < 0 && d < 75 && d > 60 && Math.abs(c.d - p.d) < 1.6 && !c.honk) { c.honk = true; this.play('horn', { near: 0.9 }); } });
+    const cop = race.police[0], cd = cop ? Math.abs(cop.s - p.s) : 999; this.siren.frequency.setTargetAtTime(760 + 340 * Math.sin(t * 5.2), t, 0.02); this.sg.gain.setTargetAtTime(cop && !cop.away ? clamp(0.13 - cd / 1800, 0, 0.13) : 0, t, 0.1); this.music(track, true, p.v / 60);
+  }
+  // Driving bass, tabla-like hits and a plucked line; one scale and tempo per track
+  music(track, on, heat = 0.4) {
+    if (!this.ctx || !on) return; const C = this.ctx, [root, sc, bpm] = THEMES[track] || THEMES.coast, sp = 60 / bpm / 4; if (this.nextT < C.currentTime - 0.3) this.nextT = C.currentTime + 0.05;
+    while (this.nextT < C.currentTime + 0.12) {
+      const i = this.step++ % 64, d = this.nextT - C.currentTime, hz = (n) => 110 * 2 ** ((root + n) / 12), bar = Math.floor(i / 16), b = i % 16, sh = [0, 0, -4, -2][bar];
+      if (b % 2 === 0) this._tone(hz(sh - 12 + (b % 8 === 6 ? 7 : 0)), hz(sh - 12), sp * 1.7, 0.26, 'sawtooth', d, this._lp()); if ([0, 6, 10].includes(b)) this._tone(140, 48, 0.16, 0.5, 'sine', d, this.mus); if ([4, 12].includes(b)) this._tone(300, 190, 0.09, 0.28, 'triangle', d, this.mus);
+      if (heat > 0.25 && [0, 3, 6, 8, 11, 14].includes(b)) this._tone(hz(sc[(i * 5 + bar * 3) % 8] + sh * 0 + 12), hz(sc[(i * 5 + bar * 3) % 8] + 12), sp * 2.6, 0.1, 'triangle', d, this.mus); this.nextT += sp;
+    }
+  }
+  _lp() { if (!this.lp) { this.lp = this.ctx.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 420; this.lp.connect(this.mus); } return this.lp; }
+}

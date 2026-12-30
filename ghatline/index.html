@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#12100c" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Ghatline</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M5 30V14a11 11 0 0 1 22 0v16z' fill='%23f4efe2'/><path d='M5 15a11 11 0 0 1 22 0z' fill='%23f2b705'/></svg>" />
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <canvas id="view" aria-label="Game view"></canvas>
+  <div id="flash"></div>
+
+  <div id="hud" hidden>
+    <div class="hud-tl">
+      <div class="stone" id="place"><small id="place-label">Place</small><b id="place-val">12</b><i id="place-of">of 12</i></div>
+      <div class="bars">
+        <label>Rider<span class="bar"><i id="hp"></i></span></label>
+        <label>Bike<span class="bar"><i id="cond"></i></span></label>
+        <div id="weapon" hidden></div>
+      </div>
+    </div>
+    <div class="hud-tc"><div id="mirror-frame" hidden></div><div id="route"><i id="route-fill"></i><b id="route-dot"></b></div><div id="route-text"></div></div>
+    <div class="hud-tr"><button id="btn-pause" aria-label="Pause">II</button></div>
+    <div id="foe" hidden><span id="foe-name"></span><span class="bar"><i id="foe-hp"></i></span></div>
+    <div id="toast" role="status"></div>
+    <div id="count"></div>
+    <div class="speedo"><b id="speed">0</b><span>km/h</span><i id="rpm"></i></div>
+  </div>
+
+  <div id="touch" hidden>
+    <div id="steer-zone"><div id="steer-base"><div id="steer-knob"></div></div><p>Drag here to steer</p></div>
+    <div class="pads">
+      <button data-act="grab" class="pad small">Grab</button>
+      <button data-act="punch" class="pad big">Punch</button>
+      <button data-act="kick" class="pad">Kick</button>
+      <button data-act="down" class="pad brake">Brake</button>
+    </div>
+  </div>
+
+  <main id="ui">
+    <section id="scr-load" class="screen"><h1 class="logo">Ghatline</h1><div class="loadbar"><i id="load"></i></div><p id="load-text">Warming up the engines</p></section>
+
+    <section id="scr-menu" class="screen" hidden>
+      <header>
+        <h1 class="logo">Ghatline</h1>
+        <nav role="tablist"><button data-tab="career" class="on">Career</button><button data-tab="endless">Endless</button><button data-tab="daily">Daily</button><button data-tab="garage">Garage</button><button data-tab="options">Options</button></nav>
+        <div id="wallet"></div>
+      </header>
+      <div id="tab-body"></div>
+    </section>
+
+    <section id="scr-pause" class="screen dim" hidden><div class="sheet"><h2>Paused</h2><div id="pause-options"></div><div class="row"><button class="go" id="btn-resume">Resume</button><button id="btn-restart">Restart</button><button id="btn-quit">Quit race</button></div></div></section>
+    <section id="scr-result" class="screen dim" hidden><div class="sheet" id="result"></div></section>
+  </main>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
