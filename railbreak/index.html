@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>RAILBREAK — Reimagined 3D Endless Runner</title>
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Speed lines & Stumble Vignette -->
+    <div id="speed-vignette"></div>
+    <div id="alert-vignette"></div>
+
+    <!-- In-Game HUD -->
+    <div id="hud" class="hidden">
+      <div id="hud-top">
+        <!-- Left: Active Power-Ups & Hoverboard Meter -->
+        <div id="hud-tl">
+          <div class="hud-pill board-pill" id="board-pill">
+            <span class="pill-icon">🛹</span>
+            <div class="board-col">
+              <div class="board-top">
+                <span>PULSE BOARD [E]</span>
+                <strong id="board-pct">100%</strong>
+              </div>
+              <div class="mini-bar"><div id="board-fill"></div></div>
+            </div>
+          </div>
+          <div id="powerup-stack"></div>
+        </div>
+
+        <!-- Center: Biome Banner & Style Popups -->
+        <div id="hud-tc">
+          <div id="biome-banner">NEON MAGLEV YARD</div>
+          <div id="style-toast"></div>
+        </div>
+
+        <!-- Right: Score, Multiplier, Coins, Distance -->
+        <div id="hud-tr">
+          <div class="score-box">
+            <div class="score-top-row">
+              <span id="mult-badge" class="mult-badge">×1</span>
+              <span id="score-val" class="score-val">000000</span>
+            </div>
+            <div class="score-sub-row">
+              <span>🪙 <b id="coins-val">0</b></span>
+              <span>⚡ <b id="dist-val">0m</b></span>
+              <span id="speed-val">82 km/h</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Controls Hint + Sound Toggle -->
+      <div id="hud-bottom">
+        <div class="controls-strip">
+          <span><b>A/D</b> or <b>←/→</b> Lane</span>
+          <span><b>W/↑/SPACE</b> Jump</span>
+          <span><b>S/↓</b> Roll / Fast-Fall</span>
+          <span><b>E / SHIFT</b> Hoverboard</span>
+          <span><b>M</b> Music</span>
+          <span><b>P / ESC</b> Pause</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Start / Title Overlay -->
+    <div id="overlay-menu" class="overlay">
+      <div class="menu-card">
+        <div class="kicker">SUBWAY SURF REIMAGINED · CURVED-WORLD 3D RUNNER</div>
+        <h1 class="brand-title">RAIL<span>BREAK</span></h1>
+        <p class="brand-sub">
+          Surf oncoming maglev rooftops, chain <strong>train-side wall-runs</strong>, trigger
+          <strong>Pulse Hoverboards</strong>, and race across 4 morphing biomes.
+        </p>
+
+        <div class="mode-grid">
+          <button class="mode-btn active" data-mode="endless">
+            <strong>⚡ ENDLESS OVERDRIVE</strong>
+            <span>Fresh procedural tracks every run</span>
+          </button>
+          <button class="mode-btn" data-mode="daily">
+            <strong>📅 DAILY SEED RUN</strong>
+            <span id="daily-seed-label">Seed: 2026-12-29 · Same track for all</span>
+          </button>
+        </div>
+
+        <div class="best-strip">
+          <div><span>BEST SCORE</span><strong id="menu-best-score">0</strong></div>
+          <div><span>BEST DISTANCE</span><strong id="menu-best-dist">0m</strong></div>
+          <div><span>TOTAL COINS</span><strong id="menu-total-coins">0</strong></div>
+        </div>
+
+        <div class="keys-row">
+          <span><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> Switch Lane</span>
+          <span><kbd>W</kbd> / <kbd>Space</kbd> Jump &amp; Double-Jump</span>
+          <span><kbd>S</kbd> / <kbd>↓</kbd> Roll &amp; Fast-Fall</span>
+          <span><kbd>E</kbd> / <kbd>Shift</kbd> Pulse Hoverboard</span>
+        </div>
+
+        <button id="btn-start" class="btn-primary">LAUNCH RUN</button>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="overlay-pause" class="overlay hidden">
+      <div class="menu-card card-sm">
+        <div class="kicker">RUN PAUSED</div>
+        <h2 class="title-sm">TRANSIT HOLD</h2>
+        <div class="btn-stack">
+          <button id="btn-resume" class="btn-primary">RESUME RUN</button>
+          <button id="btn-restart-pause" class="btn-secondary">RESTART</button>
+          <button id="btn-menu-pause" class="btn-secondary">TITLE SCREEN</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="overlay-gameover" class="overlay hidden">
+      <div class="menu-card card-sm">
+        <div id="go-kicker" class="kicker">RUN TERMINATED</div>
+        <h2 id="go-title" class="title-sm">WRECKED ON THE RAILS</h2>
+        <div id="go-new-best" class="new-best hidden">🏆 NEW PERSONAL BEST!</div>
+        <div class="go-stats">
+          <div><span>SCORE</span><strong id="go-score">0</strong></div>
+          <div><span>DISTANCE</span><strong id="go-dist">0m</strong></div>
+          <div><span>COINS</span><strong id="go-coins">0</strong></div>
+          <div><span>STYLE SAVES</span><strong id="go-style">0</strong></div>
+        </div>
+        <div class="btn-stack">
+          <button id="btn-retry" class="btn-primary">RUN IT BACK [SPACE]</button>
+          <button id="btn-go-menu" class="btn-secondary">CHANGE MODE</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
