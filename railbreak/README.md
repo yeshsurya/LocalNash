@@ -17,3 +17,12 @@ npm run dev
 ```
 
 Open `http://localhost:5175` in your browser.
+
+## Rendering
+Everything is generated in code at load time; there are no downloaded models or textures.
+- **PBR surfaces** (`textures.js`): ballast, concrete, steel, facades, train panels and cloth, each with matching colour, normal and roughness maps.
+- **Models** (`models.js`, `runnerModel.js`): metro cars, track, catenary, city, obstacles and a jointed runner. Geometry is built once and shared between chunks.
+- **Lighting** (`environment.js`): one sky per biome drives the sun, fog and reflections, with rain, wet ground and lightning.
+- **Camera** (`post.js`): bloom, speed blur, vignette and grain. Resolution drops automatically when the frame rate does.
+
+Collision sizes and the seeded obstacle layout are independent of the visuals.
