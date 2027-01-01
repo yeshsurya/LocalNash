@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>SERPENTIS — Photorealistic 3D Snake</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%236ce09a'/%3E%3Cstop offset='60%25' stop-color='%23287447'/%3E%3Cstop offset='100%25' stop-color='%23e5bc61'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%230b140f'/%3E%3Cpath d='M18 46c0-10 10-12 18-14 8-2 12-6 10-12-2-5-9-7-15-4-4 2-6 5-5 8' fill='none' stroke='url(%23g)' stroke-width='7' stroke-linecap='round'/%3E%3Ccircle cx='39' cy='18' r='2.3' fill='%23f6d57c'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <div id="canvas-container" aria-label="3D Snake Courtyard"></div>
+    <div class="ambient-vignette" aria-hidden="true"></div>
+
+    <!-- Top Gameplay HUD -->
+    <header id="hud" class="hud is-hidden" aria-label="Game status">
+      <div class="hud-group hud-stats">
+        <div class="hud-brand" aria-hidden="true">
+          <span class="hud-brand-dot"></span>
+          <span class="hud-brand-name">SERPENTIS</span>
+        </div>
+
+        <div class="stat-pill stat-pill--primary" id="pill-score">
+          <span class="stat-label">Score</span>
+          <span class="stat-value" id="hud-score">0</span>
+        </div>
+
+        <div class="stat-pill">
+          <span class="stat-label">Best</span>
+          <span class="stat-value" id="hud-best">0</span>
+        </div>
+
+        <div class="stat-pill stat-pill--compact">
+          <span class="stat-label">Length</span>
+          <span class="stat-value" id="hud-length">4</span>
+        </div>
+
+        <div class="stat-pill stat-pill--compact">
+          <span class="stat-label">Speed</span>
+          <span class="stat-value" id="hud-speed">1.0×</span>
+        </div>
+      </div>
+
+      <!-- Timed Bonus Fruit Pill (shown only while active) -->
+      <div class="hud-bonus is-hidden" id="hud-bonus" role="status" aria-live="polite">
+        <div class="bonus-header">
+          <span class="bonus-dot"></span>
+          <span class="bonus-title">Golden Fig</span>
+          <span class="bonus-points">+35</span>
+        </div>
+        <div class="bonus-track">
+          <div class="bonus-fill" id="hud-bonus-fill"></div>
+        </div>
+      </div>
+
+      <!-- Compact Control Actions -->
+      <div class="hud-group hud-controls">
+        <button type="button" class="icon-btn" id="btn-camera" title="Cycle Camera View (C)">
+          <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+            <circle cx="12" cy="13" r="4" />
+          </svg>
+          <span class="icon-btn-label" id="hud-camera-label">Cinematic</span>
+          <kbd class="keycap">C</kbd>
+        </button>
+
+        <button type="button" class="icon-btn" id="btn-sound" title="Toggle Sound (M)" aria-pressed="false">
+          <svg class="icon-svg icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+          </svg>
+          <svg class="icon-svg icon-sound-off is-hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <line x1="23" y1="9" x2="17" y2="15" />
+            <line x1="17" y1="9" x2="23" y2="15" />
+          </svg>
+          <kbd class="keycap">M</kbd>
+        </button>
+
+        <button type="button" class="icon-btn" id="btn-pause" title="Pause / Resume (Space)">
+          <svg class="icon-svg icon-pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="6" y="4" width="4" height="16" rx="1" />
+            <rect x="14" y="4" width="4" height="16" rx="1" />
+          </svg>
+          <svg class="icon-svg icon-play is-hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="6 4 20 12 6 20 6 4" />
+          </svg>
+          <kbd class="keycap">Space</kbd>
+        </button>
+      </div>
+    </header>
+
+    <!-- Floating Toast Notification -->
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <!-- Start Menu Overlay (Floats cleanly over live 3D courtyard) -->
+    <section id="overlay-menu" class="overlay overlay--menu" aria-label="Start Menu">
+      <div class="glass-card menu-card">
+        <div class="card-eyebrow">Botanical Terrarium Edition</div>
+        <h1 class="game-title">SERPENTIS</h1>
+        <p class="game-subtitle">Photorealistic 3D Snake</p>
+        <div class="ornamental-divider" aria-hidden="true">
+          <span></span>
+          <i class="divider-diamond"></i>
+          <span></span>
+        </div>
+
+        <div class="difficulty-section">
+          <div class="section-meta">
+            <span class="section-label">Pace</span>
+            <span class="best-inline">Best <strong id="menu-best">0</strong></span>
+          </div>
+          <div class="segmented-pills" id="difficulty-pills" role="radiogroup" aria-label="Difficulty">
+            <button type="button" class="pill-btn is-active" data-difficulty="classic" role="radio" aria-checked="true">
+              <span class="pill-title">Classic</span>
+              <span class="pill-sub">Balanced</span>
+            </button>
+            <button type="button" class="pill-btn" data-difficulty="zen" role="radio" aria-checked="false">
+              <span class="pill-title">Zen</span>
+              <span class="pill-sub">Unhurried</span>
+            </button>
+            <button type="button" class="pill-btn" data-difficulty="viper" role="radio" aria-checked="false">
+              <span class="pill-title">Viper</span>
+              <span class="pill-sub">Relentless</span>
+            </button>
+          </div>
+        </div>
+
+        <button type="button" class="primary-btn" id="btn-play">
+          <span>Enter the Courtyard</span>
+          <kbd class="btn-key">Space</kbd>
+        </button>
+
+        <div class="controls-legend" aria-label="Controls">
+          <span><kbd>WASD</kbd> / <kbd>Arrows</kbd> Steer</span>
+          <span><kbd>C</kbd> Camera</span>
+          <span><kbd>M</kbd> Audio</span>
+          <span><kbd>Space</kbd> Pause</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pause Overlay -->
+    <section id="overlay-pause" class="overlay overlay--modal is-hidden" aria-label="Game Paused">
+      <div class="glass-card modal-card">
+        <div class="card-eyebrow">Suspended</div>
+        <h2 class="modal-title">Paused</h2>
+        <p class="modal-subtitle">The courtyard rests in stillness.</p>
+
+        <div class="modal-actions">
+          <button type="button" class="primary-btn" id="btn-resume">
+            <span>Resume</span>
+            <kbd class="btn-key">Space</kbd>
+          </button>
+          <div class="secondary-row">
+            <button type="button" class="secondary-btn" id="btn-pause-restart">Restart <kbd>R</kbd></button>
+            <button type="button" class="secondary-btn" id="btn-pause-menu">Menu</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Game Over Overlay -->
+    <section id="overlay-gameover" class="overlay overlay--modal is-hidden" aria-label="Game Over">
+      <div class="glass-card modal-card gameover-card">
+        <div class="gameover-badges">
+          <span class="reason-badge" id="gameover-reason">Struck the Stone Wall</span>
+          <span class="newbest-badge is-hidden" id="gameover-newbest">New Best!</span>
+        </div>
+
+        <h2 class="modal-title">Hunt Concluded</h2>
+
+        <div class="stats-grid">
+          <div class="summary-stat summary-stat--highlight">
+            <span class="summary-label">Final Score</span>
+            <span class="summary-value" id="gameover-score">0</span>
+          </div>
+          <div class="summary-stat">
+            <span class="summary-label">Best Score</span>
+            <span class="summary-value" id="gameover-best">0</span>
+          </div>
+          <div class="summary-stat">
+            <span class="summary-label">Length</span>
+            <span class="summary-value" id="gameover-length">4</span>
+          </div>
+          <div class="summary-stat">
+            <span class="summary-label">Apples Eaten</span>
+            <span class="summary-value" id="gameover-apples">0</span>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="primary-btn" id="btn-restart">
+            <span>Play Again</span>
+            <kbd class="btn-key">Enter</kbd>
+          </button>
+          <button type="button" class="secondary-btn secondary-btn--full" id="btn-gameover-menu">
+            Return to Menu
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Mobile / Touch D-Pad (shown on touch/compact viewports during play) -->
+    <nav id="touch-controls" class="touch-dpad is-hidden" aria-label="Directional controls">
+      <button type="button" class="dpad-btn dpad-up" data-dir="UP" aria-label="Move Up">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15" /></svg>
+      </button>
+      <button type="button" class="dpad-btn dpad-left" data-dir="LEFT" aria-label="Move Left">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+      </button>
+      <button type="button" class="dpad-btn dpad-right" data-dir="RIGHT" aria-label="Move Right">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
+      </button>
+      <button type="button" class="dpad-btn dpad-down" data-dir="DOWN" aria-label="Move Down">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9" /></svg>
+      </button>
+    </nav>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
